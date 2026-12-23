@@ -207,21 +207,36 @@ class Chatbot {
         this.addTypingIndicator();
 
         try {
-            // Netlify Functions'a istek gönder
-            const response = await fetch("https://timurbey--nsaat.furkantahatimur.workers.dev/", {
+            // Cloudflare Worker /api/chat endpoint'ine istek gönder
+            const response = await fetch('/api/chat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ message })
             });
 
+            if (!response.ok) {
+                let errorMsg = `Bir hata oluştu (${response.status}). Lütfen tekrar deneyin.`;
+                try {
+                    const errorData = await response.json();
+                    if (errorData && errorData.error) {
+                        errorMsg = errorData.error;
+                    }
+                    console.error('API Response:', errorData);
+                } catch {
+                    // JSON olmayan hata yanıtı
+                }
+                this.removeTypingIndicator();
+                this.addMessage(`⚠️ ${errorMsg}`, 'bot');
+                return;
+            }
+
             const data = await response.json();
 
             this.removeTypingIndicator();
 
-            if (response.ok && data.reply) {
+            if (data.reply) {
                 this.addMessage(data.reply, 'bot');
             } else {
-                // Detaylı hata mesajı göster
                 const errorMsg = data.error || 'Bir hata oluştu. Lütfen tekrar deneyin.';
                 this.addMessage(`⚠️ ${errorMsg}`, 'bot');
                 console.error('API Response:', data);
